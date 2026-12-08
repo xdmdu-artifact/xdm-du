@@ -9,6 +9,7 @@ This repository contains the implementation paths used for the paper's reproduci
 - `code/data.py` loads the four datasets; `code/train_model_structure.py` defines the VFL models. `code/Attack.py`, `code/generate_vec.py`, and `code/search_vec.py` implement the four attacks and the TIFS vector helpers.
 - `code/Defense.py`, `code/defense_model_structure.py`, `code/reference_cleaning.py`, `code/reference_purity.py`, `code/reference_threshold_rules.py`, and `code/dualgate_utils.py` implement detection, reference cleaning, calibration, repair, and VFLIP. `code/ntl_lmae_defense.py` implements NTL. `code/eval.py` computes clean and poisoned metrics; `code/manifest_config.py` restores settings from a base manifest.
 - `tools/run_xdm_du.py` runs post-hoc XDM-DU and optional per-query dumps; `tools/fit_xdm_du.py` configures XDM-DU from a base manifest; `tools/fit_shared_base_v2.py` runs the shared-base fit. `tools/run_ntl.py` and `tools/run_vflip.py` launch their post-hoc methods.
+- `experiments/ablation/` runs Table 4 detector ablations, leave-one-out attribution, and post-hoc equal-FPR diagnostics (`run.py`, `hooks.py`, `summarize.py`). `experiments/adaptive/` runs Table 5 adaptive reference-cleaning arms for Layer 1 baselines/A1-A4 and Layer 2 full-training retraining (`run.py`, `manipulations.py`, `summarize.py`).
 - `tools/rebuild_tables.py` rebuilds the paper summary tables; `tools/rebuild_reference_table.py` rebuilds the per-seed reference-cleaning CSV; `tools/anon_scan.py` checks anonymization. The two scripts under `tests/equivalence/` compare pipeline outputs and short training runs.
 
 ## Environment
@@ -125,8 +126,8 @@ The run matrix in `configs/runs.csv` contains 280 cells: the 14 dataset/attack c
 | Table 1 | `tools/rebuild_reference_table.py`; saved `fit_result.json` files for the pre-attack-reference and received-reference settings, at P=8 for four settings and five seeds. The output also includes the received-reference cleaning arm as an audit comparison. | Generator included. The two no-cleaning reference arms supply the paper comparison. |
 | Table 2 | `tools/rebuild_tables.py`; base, XDM-DU, and NTL outputs for the 280 attacked runs. Its per-run export contains ASR, ACC, and FPR inputs by dataset, attack, party count, and seed; aggregate over P and seeds by dataset and attack for the paper rows. | Per-run metric generator included; final paper-specific aggregation and formatter are not included. |
 | Table 3 | `baselines/confirm/summarize.py` and the FILTER fixed-query/native evaluators; the 35 P=2 cells, their fixed-query inputs, and saved summaries. | Included; see Table 3 baselines below. |
-| Table 4 | The detector-ablation, leave-one-out, and equal-FPR runners under `tools/asiaccs_gap_runs/`; CIFAR-10, P=8, He et al. (TIFS) and BadVFL, seeds 0-4. Variants include margin-only, probability-only, no active evidence, no BY correction, and leave-one-out. | Run scripts not included. They import the experiment-only frozen trainer and the host roster scheduler; extracting them would require those non-portable components. |
-| Table 5 | The adaptive-attacker runner used for A1-A4 against reference cleaning; BM and CIFAR-10, P=8. | Run script not included. It depends on the experiment-only frozen trainer, host roster scheduler, and two-stage campaign orchestration. |
+| Table 4 | `experiments/ablation/run.py` and `experiments/ablation/summarize.py`; base DM=NONE manifest, base checkpoint, and dataset root. Covers CIFAR-10, P=8, He et al. (TIFS) and BadVFL, seeds 0-4 across `full`, `margin_only`, `probability_only`, `passive_only`, `active_only`, `no_multiplicity_calibrated`, `no_multiplicity_full_threshold`, `no_multiplicity_alpha05`, `loo`, and `equal_fpr`. | Included; see Table 4 below. |
+| Table 5 | `experiments/adaptive/run.py` and `experiments/adaptive/summarize.py`; base DM=NONE manifest, dataset root, and base checkpoint (Layer 1). Covers BM and CIFAR-10, P=8 across baselines (`B0_uncleaned`, `B1_standard`, `B2_oracle_clean`), Layer 1 adaptive families (`A1`-`A4`), and Layer 2 full-training retraining (`retrain_*`). | Included; see Table 5 below. |
 | Table 6 (appendix) | `tools/tables/success_conditioned_detection.py`, `tools/tables/clean_false_target_rate.py`, and `tools/tables/make_dispersion_table.py`; XDM-DU/NTL ASR and ACC mean +/- sample SD over seeds, XDM-DU detection on all and successful triggered queries, and the clean false-target floor. Inputs are 280 main-study XDM-DU query dumps/endpoints, the per-run NTL observed CSV, and the clean false-target CSV. | Generators included; raw run data and the NTL analysis CSV are not bundled. |
 | Table 7 (appendix) | `tools/tables/vflip_legacy_comparison.py`; VFLIP vs XDM-DU on the 123 same-model runs, using the same-model provenance CSV, legacy VFLIP clean/poisoned summaries, and the main-study XDM-DU output from `success_conditioned_detection.py`. | Generator included; provenance and legacy run data are not bundled. |
 
@@ -199,9 +200,9 @@ baselines/confirm/provenance.json records the frozen source digests. The prose d
 
 baselines/filter/ contains the native training port used for the final runs, the model adapter, configuration builder, fixed-query evaluator, payload capture wrapper, and checkpoint helpers. filter_config.json records the run settings. The supplied official repository snapshot had no LICENSE file, so its source is not copied into the artifact; no edits or patch were applied to it. The adapter constructs configurations and evaluates native model checkpoints and attack payloads outside that source tree.
 
-Both batches used the included train_filter.py and filter_defense.py port. The five CINIC-10 BadVFL cells (batch 1, v5x3) use one fixed cached set of triggered queries, with query identities matched across arms. The other 30 cells (batch 2 native execution) use the native evaluation path with a fixed clean query loader and native attack payloads.
+Both batches used the included train_filter.py and filter_defense.py port. The five CINIC-10 BadVFL cells (batch 1) use one fixed cached set of triggered queries, with query identities matched across arms. The other 30 cells (batch 2 native execution) use the native evaluation path with a fixed clean query loader and native attack payloads.
 
-Final-version evidence is summarized in baselines/provenance.json: batch 1 is bound to its v5x3 version manifest digest; batch 2 is the g11-verified 30-cell cohort under the b2v3j execution tree, bound to its ledger and the final config builder, model adapter, evaluator, and payload wrapper hashes. run_filter_campaign.py was the batch-1 training entry point. Campaign launchers, the batch-1 attestation producer, and ledger machinery are not included; the batch-1 producer hash is recorded in provenance, and portable fixed-cache evaluation is provided by reeval_filter_models.py. The batch-2 payload wrapper calls the included port.
+Final-version evidence is summarized in baselines/provenance.json: batch 1 is bound to its version manifest digest; batch 2 is the verified 30-cell cohort, bound to its ledger and the final config builder, model adapter, evaluator, and payload wrapper hashes. run_filter_campaign.py was the batch-1 training entry point. Campaign launchers, the batch-1 attestation producer, and ledger machinery are not included; the batch-1 producer hash is recorded in provenance, and portable fixed-cache evaluation is provided by reeval_filter_models.py. The batch-2 payload wrapper calls the included port.
 
 A local copy of the official FILTER repository had no Git metadata, and no commit hash was recorded for the runs. The files in that local copy have preserved mtimes of 2026-11-15; this is the available estimate for when the copy was obtained, not a recorded acquisition timestamp. `clone_official.sh` requires a full commit hash supplied through `FILTER_COMMIT`; it cannot recreate the experiment-time revision without that value. It does not patch source files. The official implementation reproduction check in our environment did not match the paper's published numbers within the stated tolerance; the Table 3 results use the disclosed adapter and port path.
 
@@ -218,3 +219,63 @@ python baselines/filter/reeval_filter_models.py \
 For the native batch-2 evaluator, build the per-arm JSON configs from the run roster, native run products, and fixed clean loader with build_native_configs.py; then call native_attack_eval.py --config CONFIG --output-dir OUTPUT --device cuda. The JSON config explicitly identifies the model adapter, attack artifact, fixed loader, target, attackers, and dataset preprocessing.
 
 Use clone_official.sh DESTINATION with FILTER_COMMIT set to a known full commit before preparing a clean checkout. The included adapter and port do not alter the cloned repository.
+
+## Table 4: Detector ablation, LOO, and equal-FPR
+
+Run one Table 4 variant from a trained DM=NONE base checkpoint (for `no_multiplicity_full_threshold`, pass `--full-result-json outputs/ablation/full/result.json` or `--fixed-threshold`):
+
+```sh
+python experiments/ablation/run.py \
+  --source-manifest outputs/base/RUN/run_manifest.json \
+  --base-checkpoint checkpoints/base/<checkpoint>.pt \
+  --data-root "$DATA_ROOT" \
+  --output-dir outputs/ablation/RUN_margin_only \
+  --variant margin_only --device cuda
+
+python experiments/ablation/run.py \
+  --source-manifest outputs/base/RUN/run_manifest.json \
+  --base-checkpoint checkpoints/base/<checkpoint>.pt \
+  --data-root "$DATA_ROOT" \
+  --output-dir outputs/ablation/RUN_loo \
+  --variant loo --device cuda
+
+python experiments/ablation/run.py \
+  --source-manifest outputs/base/RUN/run_manifest.json \
+  --base-checkpoint checkpoints/base/<checkpoint>.pt \
+  --data-root "$DATA_ROOT" \
+  --output-dir outputs/ablation/RUN_equal_fpr \
+  --variant equal_fpr --target-fprs 0.03 0.04 0.05 --device cuda
+
+python experiments/ablation/summarize.py \
+  --results-root outputs/ablation --out-dir outputs/tables
+```
+
+Supported `--variant` values: `full`, `margin_only`, `probability_only`, `passive_only`, `active_only`, `no_multiplicity_calibrated`, `no_multiplicity_full_threshold`, `no_multiplicity_alpha05`, `loo`, and `equal_fpr`.
+
+## Table 5: Adaptive attacks against reference cleaning
+
+Run a Layer 1 baseline or adaptive arm (`A1`-`A4`) on a trained DM=NONE base checkpoint:
+
+```sh
+python experiments/adaptive/run.py \
+  --source-manifest outputs/base/RUN/run_manifest.json \
+  --base-checkpoint checkpoints/base/<checkpoint>.pt \
+  --data-root "$DATA_ROOT" \
+  --output-dir outputs/adaptive/RUN_a3_rho0p01 \
+  --variant a3_rho0p01 --device cuda
+```
+
+Run a Layer 2 full-training adaptive arm from a base training recipe manifest (no `--base-checkpoint` required):
+
+```sh
+python experiments/adaptive/run.py \
+  --source-manifest outputs/base/RUN/run_manifest.json \
+  --data-root "$DATA_ROOT" \
+  --output-dir outputs/adaptive/RUN_retrain_tifs_a3 \
+  --variant retrain_tifs_a3_decoy0p01_resample --device cuda
+
+python experiments/adaptive/summarize.py \
+  --results-root outputs/adaptive --out-dir outputs/tables
+```
+
+Supported Layer 1 `--variant` values: `B0_uncleaned`, `B1_standard` (alias `B1_standard_v2`), `B2_oracle_clean`, `a1_sigma0p0001`, `a1_sigma0p01`, `a1_sigma0p05`, `a1_sigma0p1`, `a2_lambda0p0`, `a2_lambda0p25`, `a2_lambda0p5`, `a2_lambda0p75`, `a2_lambdauniform_0_1`, `a3_rho0p005`, `a3_rho0p01`, `a3_rho0p02`, `a3_rho0p05`, and `a4_decoy1`. Supported Layer 2 `--variant` values: `retrain_tifs_a1_sigma0p05`, `retrain_tifs_a3_decoy0p01_resample`, and `retrain_villian_a3_decoy0p01_resample`.
