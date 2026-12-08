@@ -1,0 +1,55 @@
+{
+  "confirm": {
+    "design_freeze_sha256": "15b8dce37ce3dc55078fce0242c1852aacecd9f891a951d0d33489b2de9d4944",
+    "source_sha256": {
+      "confirm.py": "59c41ce45528ff6a7e2c6fda66a05f9c9bc7222f3b78909a90ab62ad8b6ff73e",
+      "aux_model.py": "cf018fd9ef058dbaab2858511194c05043c69c97495a833f2437dd3dc65b2c58",
+      "run_cell.py": "50a544b03b204f4dd89a4e2d780d0ed61df650ad8e1510e146840b9a69d59c6f",
+      "summarize.py": "75955eff1977c87e0e044b6261ee821cd285964022d1677869901716a028734c"
+    }
+  },
+  "filter": {
+    "official_repository": {
+      "url": "https://github.com/Rainysponge/FILTER/tree/FILTER",
+      "run_commit": null,
+      "commit_status": "no commit metadata was present in the local read-only source copy",
+      "source_modified": false
+    },
+    "batch1": {
+      "execution_version": "v5x3",
+      "version_manifest_sha256": "f19b2fccc4822845bc77fbcaa2a1c3ffca4a422261c91324b78dc80d51efa610",
+      "roster_sha256": "6ace596dd345a1f961288422f371226e915d75ff33ac24dac1eecdb576ab48af",
+      "cells": 5,
+      "dataset_attack": "CINIC10 BadVFL P2 seeds 0-4",
+      "query_policy": "fixed cached triggered queries; query identity matched across arms",
+      "source_sha256": {
+        "train_filter.py": "c59c9500d7fd42b20be1d95c84def9768754685d85fe2efd4af8bc88c07ff509",
+        "filter_defense.py": "c80c7072219e3c9ed999b3e2bdbdea7b3e544e2a34d84fdac07eafd16654e6e5",
+        "reeval_filter_models.py": "6ab3621d5293e40970878b45c8cbe8fa9bf37848d85f7cb5539d6293a8837ea3",
+        "run_filter_campaign.py": "f09d2818a3397c8033a12baff2fc0dfaa67393e9cced6f2b468a273e10a1e0d8"
+      },
+      "version_manifest_file_sha256": "7d384bcf307059b889fede20981d52cbead5256998f663d59971690c58cd22fe",
+      "final_runner_sha256": "1799ab6f96459fcf8579adf236ba398cacf02938e6fd60e94f819a4aa3998759",
+      "fixed_query_producer_sha256": "c5f94ff3b59065d996cdf81a17c3d2e826a73cb5d19c2e86dd437e7ed2e7222e",
+      "pack_helper_sha256": "d74b94bb539938120b18f9f2c6a432bcc9e4ca6c44f2fca55bad45a396a6b87c"
+    },
+    "batch2": {
+      "ledger_schema": "filter_p2_batch2_ledger_b2v3o3g5",
+      "cells": 30,
+      "dataset_attacks": "CINIC10 and Imagenette with TECB, TIFS, and VILLIAN, P2 seeds 0-4",
+      "ledger_program_sha256": {
+        "build_native_configs_b2v3g.py": "131001ef2a48f1943c0430c759e3eb514ff37477ae42a9b7e0f316ca8ac46704",
+        "native_model_adapter_factory_b2v3.py": "b33cef98ad39e419a14eb64f827482147e0cfa7cc79bacc4032a0642f343b269",
+        "native_attack_eval_b2v3o3g5.py": "a65bef0d2ec5b20111912721e8c6c442cafa9e2219a4b54e2f8bd3d1f47e3281",
+        "train_filter_with_payload_dump_b2v3g.py": "b196216bdaa1047636c963d095acf5de2fde1db684e04b4a27374ccb5e7c79de"
+      },
+      "training_port_source_sha256": {
+        "train_filter.py": "c59c9500d7fd42b20be1d95c84def9768754685d85fe2efd4af8bc88c07ff509",
+        "filter_defense.py": "c80c7072219e3c9ed999b3e2bdbdea7b3e544e2a34d84fdac07eafd16654e6e5"
+      },
+      "ledger_sha256": "d0a7675e39e459a89607a0320aa7cd27078e2bf47575ea386febb3ad91cf0d1c",
+      "summary_builder_sha256": "46fe7faef640c206f896f627eaafd76acaf67b14259ec0013e9ab503d937084a",
+      "execution_tree": "filter_p2_batch2_b2v3j / execution_b2v3o3g8; final g11-verified cohort"
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "run_matrix": {
+    "parties": 2,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "batch1": {
+      "dataset": "CINIC10",
+      "attack": "BadVFL",
+      "query_policy": "fixed_cached_triggered_queries"
+    },
+    "batch2": {
+      "datasets": [
+        "CINIC10",
+        "Imagenette"
+      ],
+      "attacks": [
+        "TECB",
+        "TIFS",
+        "VILLIAN"
+      ],
+      "query_policy": "fixed_clean_loader_with_native_attack_payload"
+    }
+  },
+  "base_training": {
+    "epochs": 50,
+    "batch_size": 500,
+    "learning_rate": 0.001,
+    "poison_ratio": 0.03,
+    "embedding_dimension": 50,
+    "top_model_architecture": "ubd_bn"
+  },
+  "filter": {
+    "profile": "unified",
+    "schedule": "tail16",
+    "cluster_radius_threshold": 0.001,
+    "initial_relabel_fraction": 0.15,
+    "maximum_relabel_fraction": 0.9,
+    "optimizer": "Adam",
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "unlearning_epochs": 2,
+    "schedule_rule": "start at epochs minus 16; warmup at start plus 1; stop unlearning at epochs minus 2"
+  }
+}

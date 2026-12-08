@@ -1,0 +1,51 @@
+{
+  "method": {
+    "alpha": 0.2,
+    "samples_per_class": 200,
+    "kmeans_k": 2,
+    "kmeans_n_init": 10,
+    "batch_size": 64,
+    "perturb_lr": 0.0003,
+    "momentum": 0.6,
+    "max_epochs": 100,
+    "stop_confidence": 0.4,
+    "delta_c_max": 0.05,
+    "delta_c_min": 0.005,
+    "lr_min": 1e-05,
+    "lr_max": 0.01,
+    "lr_decay": 0.5,
+    "lr_increase": 1.5,
+    "drop_min": 0.1,
+    "beta": 0.1,
+    "score_batch_size": 512
+  },
+  "perturbations": {
+    "layer_policy": "one copy per parameterized Linear layer in the top model",
+    "expected_count_for_p2_ubd_bn": 3,
+    "wrong_label_policy": "uniform draw from classes other than the true label, once per sample and reused across epochs"
+  },
+  "auxiliary": {
+    "architecture": "active-party bottom copy with reset parameters followed by a Linear classifier",
+    "optimizer": "SGD",
+    "learning_rate": 0.02,
+    "batch_size": 64,
+    "epochs": 60,
+    "momentum": 0.0,
+    "initialization_seed_offset": 0,
+    "loader_seed_offset": 17,
+    "training_seed_offset": 29,
+    "cache_scope": "dataset_and_seed"
+  },
+  "reference": {
+    "target_class_method": "among correctly classified rows, take the top alpha confidence fraction per class, run two-cluster KMeans, choose the class with maximum center distance",
+    "clean_set": "take up to 200 highest-confidence correctly classified rows per non-target class",
+    "distance_metric": "Euclidean",
+    "kmeans_random_state": "cell seed"
+  },
+  "threshold": {
+    "perturbation_drop_rule": "discard when mean true-label confidence drop is below method.drop_min",
+    "candidate_statistic": "mean of ceil(method.beta times clean-set size) highest true-label confidences",
+    "combine_candidates": "maximum over retained perturbation models",
+    "decision_rule": "flag when the maximum perturbed-model confidence for the original prediction is strictly greater than the threshold"
+  }
+}
