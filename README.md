@@ -10,6 +10,7 @@ This repository contains the implementation paths used for the paper's reproduci
 - `code/Defense.py`, `code/defense_model_structure.py`, `code/reference_cleaning.py`, `code/reference_purity.py`, `code/reference_threshold_rules.py`, and `code/dualgate_utils.py` implement detection, reference cleaning, calibration, repair, and VFLIP. `code/ntl_lmae_defense.py` implements NTL. `code/eval.py` computes clean and poisoned metrics; `code/manifest_config.py` restores settings from a base manifest.
 - `tools/run_xdm_du.py` runs post-hoc XDM-DU and optional per-query dumps; `tools/fit_xdm_du.py` configures XDM-DU from a base manifest; `tools/fit_shared_base_v2.py` runs the shared-base fit. `tools/run_ntl.py` and `tools/run_vflip.py` launch their post-hoc methods.
 - `experiments/ablation/` runs Table 4 detector ablations, leave-one-out attribution, and post-hoc equal-FPR diagnostics (`run.py`, `hooks.py`, `summarize.py`). `experiments/adaptive/` runs Table 5 adaptive reference-cleaning arms for Layer 1 baselines/A1-A4 and Layer 2 full-training retraining (`run.py`, `manipulations.py`, `summarize.py`).
+- `experiments/hardening/` runs Table 9 in-training random-epoch reference collection under decoy schedules `none`, `all`, `window`, and `two` (`run.py`, `hooks.py`, `summarize.py`).
 - `tools/rebuild_tables.py` rebuilds the paper summary tables; `tools/rebuild_reference_table.py` rebuilds the per-seed reference-cleaning CSV; `tools/anon_scan.py` checks anonymization. The two scripts under `tests/equivalence/` compare pipeline outputs and short training runs.
 
 ## Environment
@@ -130,6 +131,7 @@ The run matrix in `configs/runs.csv` contains 280 cells: the 14 dataset/attack c
 | Table 5 | `experiments/adaptive/run.py` and `experiments/adaptive/summarize.py`; base DM=NONE manifest, dataset root, and base checkpoint (Layer 1). Covers BM and CIFAR-10, P=8 across baselines (`B0_uncleaned`, `B1_standard`, `B2_oracle_clean`), Layer 1 adaptive families (`A1`-`A4`), and Layer 2 full-training retraining (`retrain_*`). | Included; see Table 5 below. |
 | Table 6 (appendix) | `tools/tables/success_conditioned_detection.py`, `tools/tables/clean_false_target_rate.py`, and `tools/tables/make_dispersion_table.py`; XDM-DU/NTL ASR and ACC mean +/- sample SD over seeds, XDM-DU detection on all and successful triggered queries, and the clean false-target floor. Inputs are 280 main-study XDM-DU query dumps/endpoints, the per-run NTL observed CSV, and the clean false-target CSV. | Generators included; raw run data and the NTL analysis CSV are not bundled. |
 | Table 7 (appendix) | `tools/tables/vflip_legacy_comparison.py`; VFLIP vs XDM-DU on the 123 same-model runs, using the same-model provenance CSV, legacy VFLIP clean/poisoned summaries, and the main-study XDM-DU output from `success_conditioned_detection.py`. | Generator included; provenance and legacy run data are not bundled. |
+| Table 9 (appendix) | `experiments/hardening/run.py` and `experiments/hardening/summarize.py`; base DM=NONE recipe manifest and dataset root. Covers CIFAR-10 and BM, P=8, He et al. (TIFS) and VILLAIN, seeds 0-2 across `none` (paired post-training and random-epoch), `all`, `window`, and `two`. The A3 (pass) comparison rows use `experiments/adaptive/run.py` (`a3_rho0p01`). | Included; see Table 9 below. |
 
 The four scripts under `tools/tables/` accept input paths and an output directory on the command line. A CPU smoke check for each uses tiny synthetic inputs; full paper reconstruction requires the saved study outputs described above.
 
@@ -279,3 +281,26 @@ python experiments/adaptive/summarize.py \
 ```
 
 Supported Layer 1 `--variant` values: `B0_uncleaned`, `B1_standard` (alias `B1_standard_v2`), `B2_oracle_clean`, `a1_sigma0p0001`, `a1_sigma0p01`, `a1_sigma0p05`, `a1_sigma0p1`, `a2_lambda0p0`, `a2_lambda0p25`, `a2_lambda0p5`, `a2_lambda0p75`, `a2_lambdauniform_0_1`, `a3_rho0p005`, `a3_rho0p01`, `a3_rho0p02`, `a3_rho0p05`, and `a4_decoy1`. Supported Layer 2 `--variant` values: `retrain_tifs_a1_sigma0p05`, `retrain_tifs_a3_decoy0p01_resample`, and `retrain_villian_a3_decoy0p01_resample`.
+
+## Table 9: In-training random-epoch reference collection
+
+Run one Table 9 schedule from a base DM=NONE training recipe manifest (no `--base-checkpoint` required; `--schedule none` evaluates both the random training epoch and the paired post-training pass on the same trained model):
+
+```sh
+python experiments/hardening/run.py \
+  --source-manifest outputs/base/RUN/run_manifest.json \
+  --data-root "$DATA_ROOT" \
+  --output-dir outputs/hardening/RUN_none \
+  --schedule none --device cuda
+
+python experiments/hardening/run.py \
+  --source-manifest outputs/base/RUN/run_manifest.json \
+  --data-root "$DATA_ROOT" \
+  --output-dir outputs/hardening/RUN_window \
+  --schedule window --device cuda
+
+python experiments/hardening/summarize.py \
+  --results-root outputs/hardening --out-dir outputs/tables
+```
+
+Supported `--schedule` values: `none` (no decoys; evaluates both `random_epoch` and paired `post_training`), `all` (1% resampled decoys in every poisoning epoch), `window` (1% resampled decoys in all ten epochs of the recording window), and `two` (1% resampled decoys in two random epochs of the window; evaluates both `hit` and `miss` on the same checkpoint and reports the expected ASR and FPR).
