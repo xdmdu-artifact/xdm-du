@@ -24,7 +24,7 @@ conda env create -f environment.yml
 conda activate xdm-du-artifact
 ```
 
-The environment pins Python 3.10.19, PyTorch 2.4.0 with CUDA 12.4, torchvision 0.19.0, and the imported scientific packages. Full image experiments need a CUDA GPU with about 24 GB memory. The training path uses 50 epochs and batch size 500. On the study GPU runs, post-hoc XDM-DU fitting had a 5.4 minute median and a 66 minute 90th percentile per run; dataset and party count affect the duration. A complete 280-run study can take multiple days on one GPU. CPU is suitable for the short training check only.
+The environment pins Python 3.10.19, PyTorch 2.4.0 with CUDA 12.4, torchvision 0.19.0, and the imported scientific packages. Full image experiments need a CUDA GPU with about 24 GB memory. Epochs/batch size: BM 40/128, CIFAR-10 and CINIC-10 50/500, Imagenette 50/64. On the study GPU runs, post-hoc XDM-DU fitting had a 5.4 minute median and a 66 minute 90th percentile per run; dataset and party count affect the duration. A complete 280-run study can take multiple days on one GPU. CPU is suitable for the short training check only.
 
 ## Dataset placement
 
@@ -39,7 +39,7 @@ CIFAR-10, CINIC-10, and Imagenette use the standard ten-class folder or torchvis
 
 ## Train a base model
 
-The paper configuration uses 50 epochs, batch size 500, learning rate 1e-3, poison ratio 0.03, embedding dimension 50, top architecture `ubd_bn`, and Bank Marketing allocation `active_gets_dur`:
+The CIFAR-10 example uses 50 epochs, batch size 500, learning rate 1e-3, poison ratio 0.03, embedding dimension 50, top architecture `ubd_bn`, and Bank Marketing allocation `active_gets_dur`:
 
 ```sh
 export DATA_ROOT=dataset-root
