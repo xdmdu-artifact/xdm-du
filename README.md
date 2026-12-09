@@ -1,6 +1,6 @@
 # XDM-DU artifact
 
-This repository contains the implementation paths used for the paper's reproducible results: VFL base training, four backdoor attacks, XDM-DU, the NTL post-hoc baseline, VFLIP, and table builders. Campaign schedulers, host setup, ledgers, and unrelated standalone modules are not included. The command line exposes only the paper methods; shared training and evaluation modules retain dormant compatibility branches. FILTER and CONFIRM baseline materials are documented under baselines/; the FILTER authors source is not included or modified.
+This repository contains the implementation paths used for the paper's reproducible results: VFL base training, four backdoor attacks, XDM-DU, the NTL post-hoc baseline, VFLIP, and table builders. Campaign schedulers, host setup, ledgers, and unrelated standalone modules are not included. The command line exposes only the paper methods; shared training and evaluation modules retain dormant compatibility branches. FILTER, CONFIRM, and GBD baseline materials are documented under baselines/; the FILTER authors source is not included or modified.
 
 
 ## Script guide
@@ -9,8 +9,10 @@ This repository contains the implementation paths used for the paper's reproduci
 - `code/data.py` loads the four datasets; `code/train_model_structure.py` defines the VFL models. `code/Attack.py`, `code/generate_vec.py`, and `code/search_vec.py` implement the four attacks and the TIFS vector helpers.
 - `code/Defense.py`, `code/defense_model_structure.py`, `code/reference_cleaning.py`, `code/reference_purity.py`, `code/reference_threshold_rules.py`, and `code/dualgate_utils.py` implement detection, reference cleaning, calibration, repair, and VFLIP. `code/ntl_lmae_defense.py` implements NTL. `code/eval.py` computes clean and poisoned metrics; `code/manifest_config.py` restores settings from a base manifest.
 - `tools/run_xdm_du.py` runs post-hoc XDM-DU and optional per-query dumps; `tools/fit_xdm_du.py` configures XDM-DU from a base manifest; `tools/fit_shared_base_v2.py` runs the shared-base fit. `tools/run_ntl.py` and `tools/run_vflip.py` launch their post-hoc methods.
-- `experiments/ablation/` runs Table 4 detector ablations, leave-one-out attribution, and post-hoc equal-FPR diagnostics (`run.py`, `hooks.py`, `summarize.py`). `experiments/adaptive/` runs Table 5 adaptive reference-cleaning arms for Layer 1 baselines/A1-A4 and Layer 2 full-training retraining (`run.py`, `manipulations.py`, `summarize.py`).
-- `experiments/hardening/` runs Table 9 in-training random-epoch reference collection under decoy schedules `none`, `all`, `window`, and `two` (`run.py`, `hooks.py`, `summarize.py`).
+- `experiments/ablation/` runs Table 4 detector ablations, leave-one-out attribution, and post-hoc equal-FPR diagnostics (`run.py`, `hooks.py`, `summarize.py`). `experiments/adaptive/` runs Table 5 and Table 9 adaptive reference-cleaning arms for Layer 1 baselines/A1-A4 (including sparse decoys `a3_rho0p0005` through `a3_rho0p005`) and Layer 2 full-training retraining (`run.py`, `manipulations.py`, `summarize.py`).
+- `experiments/hardening/` runs Table 10 in-training random-epoch reference collection under decoy schedules `none`, `all`, `window`, and `two`, at 1% and sparse (`--decoy-rho 0.0005` / `0.001`) decoy rates (`run.py`, `hooks.py`, `summarize.py`).
+- `experiments/scaling/` runs Table 11 inference-time trigger scaling across `lambda` in `{0.1, ..., 1.0}` on fitted XDM-DU checkpoints (`run.py`).
+- `baselines/gbd/` runs our port of GBD (`gbd.py`, `run_cell.py`, `summarize.py`) on the 35 two-party Table 3 cells.
 - `tools/rebuild_tables.py` rebuilds the paper summary tables; `tools/rebuild_reference_table.py` rebuilds the per-seed reference-cleaning CSV; `tools/anon_scan.py` checks anonymization. The two scripts under `tests/equivalence/` compare pipeline outputs and short training runs.
 
 ## Environment
@@ -126,12 +128,13 @@ The run matrix in `configs/runs.csv` contains 280 cells: the 14 dataset/attack c
 | --- | --- | --- |
 | Table 1 | `tools/rebuild_reference_table.py`; saved `fit_result.json` files for the pre-attack-reference and received-reference settings, at P=8 for four settings and five seeds. The output also includes the received-reference cleaning arm as an audit comparison. | Generator included. The two no-cleaning reference arms supply the paper comparison. |
 | Table 2 | `tools/rebuild_tables.py`; base, XDM-DU, and NTL outputs for the 280 attacked runs. Its per-run export contains ASR, ACC, and FPR inputs by dataset, attack, party count, and seed; aggregate over P and seeds by dataset and attack for the paper rows. | Per-run metric generator included; final paper-specific aggregation and formatter are not included. |
-| Table 3 | `baselines/confirm/summarize.py` and the FILTER fixed-query/native evaluators; the 35 P=2 cells, their fixed-query inputs, and saved summaries. | Included; see Table 3 baselines below. |
+| Table 3 | `baselines/confirm/summarize.py`, `baselines/gbd/run_cell.py` + `baselines/gbd/summarize.py`, and the FILTER fixed-query/native evaluators; the 35 P=2 cells, their fixed-query inputs, and saved summaries. | Included; see Table 3 baselines below. |
 | Table 4 | `experiments/ablation/run.py` and `experiments/ablation/summarize.py`; base DM=NONE manifest, base checkpoint, and dataset root. Covers CIFAR-10, P=8, He et al. (TIFS) and BadVFL, seeds 0-4 across `full`, `margin_only`, `probability_only`, `passive_only`, `active_only`, `no_multiplicity_calibrated`, `no_multiplicity_full_threshold`, `no_multiplicity_alpha05`, `loo`, and `equal_fpr`. | Included; see Table 4 below. |
-| Table 5 | `experiments/adaptive/run.py` and `experiments/adaptive/summarize.py`; base DM=NONE manifest, dataset root, and base checkpoint (Layer 1). Covers BM and CIFAR-10, P=8 across baselines (`B0_uncleaned`, `B1_standard`, `B2_oracle_clean`), Layer 1 adaptive families (`A1`-`A4`), and Layer 2 full-training retraining (`retrain_*`). | Included; see Table 5 below. |
+| Table 5 & Table 9 (appendix) | `experiments/adaptive/run.py` and `experiments/adaptive/summarize.py`; base DM=NONE manifest, dataset root, and base checkpoint (Layer 1). Covers BM and CIFAR-10, P=8 across baselines (`B0_uncleaned`, `B1_standard`, `B2_oracle_clean`), Layer 1 adaptive families (`A1`-`A4`, including sparse decoys `a3_rho0p0005` to `a3_rho0p005`), and Layer 2 full-training retraining (`retrain_*`). | Included; see Table 5 and Table 9 below. |
 | Table 6 (appendix) | `tools/tables/success_conditioned_detection.py`, `tools/tables/clean_false_target_rate.py`, and `tools/tables/make_dispersion_table.py`; XDM-DU/NTL ASR and ACC mean +/- sample SD over seeds, XDM-DU detection on all and successful triggered queries, and the clean false-target floor. Inputs are 280 main-study XDM-DU query dumps/endpoints, the per-run NTL observed CSV, and the clean false-target CSV. | Generators included; raw run data and the NTL analysis CSV are not bundled. |
 | Table 7 (appendix) | `tools/tables/vflip_legacy_comparison.py`; VFLIP vs XDM-DU on the 123 same-model runs, using the same-model provenance CSV, legacy VFLIP clean/poisoned summaries, and the main-study XDM-DU output from `success_conditioned_detection.py`. | Generator included; provenance and legacy run data are not bundled. |
-| Table 9 (appendix) | `experiments/hardening/run.py` and `experiments/hardening/summarize.py`; base DM=NONE recipe manifest and dataset root. Covers CIFAR-10 and BM, P=8, He et al. (TIFS) and VILLAIN, seeds 0-2 across `none` (paired post-training and random-epoch), `all`, `window`, and `two`. The A3 (pass) comparison rows use `experiments/adaptive/run.py` (`a3_rho0p01`). | Included; see Table 9 below. |
+| Table 10 (appendix) | `experiments/hardening/run.py` and `experiments/hardening/summarize.py`; base DM=NONE recipe manifest and dataset root. Covers CIFAR-10 and BM, P=8, He et al. (TIFS) and VILLAIN, seeds 0-2 across `none` (paired post-training and random-epoch), `all` (1%), `window` (1%, 0.1%, 0.05%), and `two` (1%, 0.1%, 0.05%). The A3 (pass) comparison rows use `experiments/adaptive/run.py` (`a3_rho0p01`). | Included; see Table 10 below. |
+| Table 11 (appendix) | `experiments/scaling/run.py`; fitted XDM-DU `fit_result.json` + checkpoint and dataset root (plus BadVFL cache for BadVFL). Evaluates `lambda` in `{0.1, ..., 1.0}` on the 70 P=8 models without retraining. | Included; see Table 11 below. |
 
 The four scripts under `tools/tables/` accept input paths and an output directory on the command line. A CPU smoke check for each uses tiny synthetic inputs; full paper reconstruction requires the saved study outputs described above.
 
@@ -222,6 +225,21 @@ For the native batch-2 evaluator, build the per-arm JSON configs from the run ro
 
 Use clone_official.sh DESTINATION with FILTER_COMMIT set to a known full commit before preparing a clean checkout. The included adapter and port do not alter the cloned repository.
 
+### GBD
+
+`baselines/gbd/` contains our port of GBD's CAP/CAC test-time detector (`gbd.py`), the CONFIRM-aligned cell runner (`run_cell.py`), and the summary builder (`summarize.py`), evaluated on the same 35 two-party cells with default algorithm parameters (`T=6`, `sigma=2`, batch size 64) at trigger prevalences `0.1` (six triggered queries per batch of 64) and `0.5` (half the batch).
+
+```sh
+python baselines/gbd/run_cell.py \
+  --cell cinic10_badvfl_p2_seed0 \
+  --confirm-root outputs/confirm \
+  --root-map "$FILTER_LEGACY_ROOT=$FILTER_OUTPUT_ROOT" \
+  --source-root "$SOURCE_ROOT" --data-root "$DATA_ROOT" \
+  --out outputs/gbd/cinic10_badvfl_p2_seed0 --device cuda
+python baselines/gbd/summarize.py \
+  --gbd-root outputs/gbd --out-dir outputs/gbd/summary
+```
+
 ## Table 4: Detector ablation, LOO, and equal-FPR
 
 Run one Table 4 variant from a trained DM=NONE base checkpoint (for `no_multiplicity_full_threshold`, pass `--full-result-json outputs/ablation/full/result.json` or `--fixed-threshold`):
@@ -254,7 +272,7 @@ python experiments/ablation/summarize.py \
 
 Supported `--variant` values: `full`, `margin_only`, `probability_only`, `passive_only`, `active_only`, `no_multiplicity_calibrated`, `no_multiplicity_full_threshold`, `no_multiplicity_alpha05`, `loo`, and `equal_fpr`.
 
-## Table 5: Adaptive attacks against reference cleaning
+## Table 5 and Table 9: Adaptive attacks and sparse decoys against reference cleaning
 
 Run a Layer 1 baseline or adaptive arm (`A1`-`A4`) on a trained DM=NONE base checkpoint:
 
@@ -280,11 +298,11 @@ python experiments/adaptive/summarize.py \
   --results-root outputs/adaptive --out-dir outputs/tables
 ```
 
-Supported Layer 1 `--variant` values: `B0_uncleaned`, `B1_standard` (alias `B1_standard_v2`), `B2_oracle_clean`, `a1_sigma0p0001`, `a1_sigma0p01`, `a1_sigma0p05`, `a1_sigma0p1`, `a2_lambda0p0`, `a2_lambda0p25`, `a2_lambda0p5`, `a2_lambda0p75`, `a2_lambdauniform_0_1`, `a3_rho0p005`, `a3_rho0p01`, `a3_rho0p02`, `a3_rho0p05`, and `a4_decoy1`. Supported Layer 2 `--variant` values: `retrain_tifs_a1_sigma0p05`, `retrain_tifs_a3_decoy0p01_resample`, and `retrain_villian_a3_decoy0p01_resample`.
+Supported Layer 1 `--variant` values: `B0_uncleaned`, `B1_standard` (alias `B1_standard_v2`), `B2_oracle_clean`, `a1_sigma0p0001`, `a1_sigma0p01`, `a1_sigma0p05`, `a1_sigma0p1`, `a2_lambda0p0`, `a2_lambda0p25`, `a2_lambda0p5`, `a2_lambda0p75`, `a2_lambdauniform_0_1`, `a3_rho0p0005`, `a3_rho0p001`, `a3_rho0p002`, `a3_rho0p005`, `a3_rho0p01`, `a3_rho0p02`, `a3_rho0p05`, and `a4_decoy1`. Supported Layer 2 `--variant` values: `retrain_tifs_a1_sigma0p05`, `retrain_tifs_a3_decoy0p01_resample`, and `retrain_villian_a3_decoy0p01_resample`.
 
-## Table 9: In-training random-epoch reference collection
+## Table 10: In-training random-epoch reference collection
 
-Run one Table 9 schedule from a base DM=NONE training recipe manifest (no `--base-checkpoint` required; `--schedule none` evaluates both the random training epoch and the paired post-training pass on the same trained model):
+Run one Table 10 schedule from a base DM=NONE training recipe manifest (no `--base-checkpoint` required; `--schedule none` evaluates both the random training epoch and the paired post-training pass on the same trained model):
 
 ```sh
 python experiments/hardening/run.py \
@@ -296,11 +314,31 @@ python experiments/hardening/run.py \
 python experiments/hardening/run.py \
   --source-manifest outputs/base/RUN/run_manifest.json \
   --data-root "$DATA_ROOT" \
-  --output-dir outputs/hardening/RUN_window \
-  --schedule window --device cuda
+  --output-dir outputs/hardening/RUN_window_0p0005 \
+  --schedule window --decoy-rho 0.0005 --device cuda
 
 python experiments/hardening/summarize.py \
   --results-root outputs/hardening --out-dir outputs/tables
 ```
 
-Supported `--schedule` values: `none` (no decoys; evaluates both `random_epoch` and paired `post_training`), `all` (1% resampled decoys in every poisoning epoch), `window` (1% resampled decoys in all ten epochs of the recording window), and `two` (1% resampled decoys in two random epochs of the window; evaluates both `hit` and `miss` on the same checkpoint and reports the expected ASR and FPR).
+Supported `--schedule` values: `none` (no decoys; evaluates both `random_epoch` and paired `post_training`), `all` (resampled decoys in every poisoning epoch), `window` (resampled decoys in all ten epochs of the recording window), and `two` (resampled decoys in two random epochs of the window; evaluates both `hit` and `miss` on the same checkpoint and reports the expected ASR and FPR). Pass `--decoy-rho 0.01` (default) for the 1% rows and `--decoy-rho 0.001` or `0.0005` for the sparse-decoy rows.
+
+## Table 11: Inference-time trigger scaling
+
+Sweep the linear trigger scale `lambda` in `{0.1, ..., 1.0}` on a fitted XDM-DU run (or a directory of fitted runs) without retraining:
+
+```sh
+python experiments/scaling/run.py \
+  --fit-result outputs/xdm-du/RUN/fit_result.json \
+  --data-root "$DATA_ROOT" \
+  --out-root outputs/scaling --device cuda
+
+python experiments/scaling/run.py \
+  --runs-root outputs/xdm-du \
+  --data-root "$DATA_ROOT" \
+  --badvfl-cache-root outputs/cache/badvfl \
+  --out-root outputs/scaling --device cuda
+
+python experiments/scaling/run.py \
+  --out-root outputs/scaling --summarize-only
+```

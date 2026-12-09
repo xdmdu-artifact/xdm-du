@@ -51,5 +51,14 @@
       "summary_builder_sha256": "46fe7faef640c206f896f627eaafd76acaf67b14259ec0013e9ab503d937084a",
       "execution_tree": "filter_p2_batch2_b2v3j / execution_b2v3o3g8; final g11-verified cohort"
     }
+  },
+  "gbd": {
+    "description": "Port of GBD CAP/CAC test-time detector evaluated on the 35 two-party CONFIRM-aligned cells (prevalence 0.1 and 0.5, T=6, sigma=2, batch size 64).",
+    "source_sha256": {
+      "__init__.py": "7f0bd9a88e6520b90d461ad76bfcf089de8df4886f164610f9b2d7b5042245c0",
+      "gbd.py": "807c0497fbf4dcae355752a22e7b539377d9559141d695397b284b33f1c231e2",
+      "run_cell.py": "a471df0dbb4a9254d87356e3770deff1cff44809f1e2d806382b9e0a03660744",
+      "summarize.py": "64b1240ae8abe0f346194a394663da0df49165c9171dfbdfb7dcd9e6144c4e31"
+    }
   }
 }

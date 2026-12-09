@@ -72,6 +72,9 @@ NAMED_LAYER1_VARIANTS: dict[str, tuple[str, str, dict[str, Any]]] = {
     "a2_lambda0p5": ("a2_lambda0p5", "A2", BASE_V2 | {"lambda": 0.50}),
     "a2_lambda0p75": ("a2_lambda0p75", "A2", BASE_V2 | {"lambda": 0.75}),
     "a2_lambdauniform_0_1": ("a2_lambdauniform_0_1", "A2", BASE_V2 | {"lambda": "uniform_0_1"}),
+    "a3_rho0p0005": ("a3_rho0p0005", "A3", BASE_V2 | {"rho": 0.0005}),
+    "a3_rho0p001": ("a3_rho0p001", "A3", BASE_V2 | {"rho": 0.001}),
+    "a3_rho0p002": ("a3_rho0p002", "A3", BASE_V2 | {"rho": 0.002}),
     "a3_rho0p005": ("a3_rho0p005", "A3", BASE_V2 | {"rho": 0.005}),
     "a3_rho0p01": ("a3_rho0p01", "A3", BASE_V2 | {"rho": 0.01}),
     "a3_rho0p02": ("a3_rho0p02", "A3", BASE_V2 | {"rho": 0.02}),
@@ -536,7 +539,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "Table 5 variant name: B0_uncleaned, B1_standard (or B1_standard_v2), B2_oracle_clean, "
             "a1_sigma0p0001, a1_sigma0p01, a1_sigma0p05, a1_sigma0p1, "
             "a2_lambda0p0, a2_lambda0p25, a2_lambda0p5, a2_lambda0p75, a2_lambdauniform_0_1, "
-            "a3_rho0p005, a3_rho0p01, a3_rho0p02, a3_rho0p05, a4_decoy1, "
+            "a3_rho0p0005, a3_rho0p001, a3_rho0p002, a3_rho0p005, a3_rho0p01, a3_rho0p02, a3_rho0p05, a4_decoy1, "
             "retrain_tifs_a1_sigma0p05, retrain_tifs_a3_decoy0p01_resample, "
             "retrain_villian_a3_decoy0p01_resample, or generic a1/a2/a3/a4 with parameter flags"
         ),

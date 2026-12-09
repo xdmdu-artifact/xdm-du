@@ -20,14 +20,14 @@ ROW_ORDER = {
 }
 
 PER_RUN_FIELDS = [
-    "dataset", "attack", "parties", "seed", "schedule", "row", "eval_name",
+    "dataset", "attack", "parties", "seed", "schedule", "decoy_rho", "row", "eval_name",
     "recorded_epoch", "decoy_count", "undefended_asr", "undefended_acc",
     "residual_asr", "clean_acc", "clean_fpr", "branch", "g3",
     "rows_removed", "cleaning_acted",
 ]
 
 TABLE9_FIELDS = [
-    "dataset", "attack", "parties", "row", "n_runs",
+    "dataset", "attack", "parties", "row", "decoy_rho", "n_runs",
     "mean_undefended_asr", "mean_residual_asr", "mean_clean_acc", "mean_clean_fpr",
     "cleaning_acted_runs",
     "mean_hit_residual_asr", "mean_miss_residual_asr",
@@ -70,6 +70,8 @@ def summarize(results_root: Path, out_dir: Path) -> dict[str, Any]:
         parties = int(rec["parties"])
         seed = int(rec["seed"])
         schedule = str(rec["schedule"])
+        decoy_rho = 0.0 if schedule == "none" else float(rec.get("decoy_rho", 0.01))
+        rho_suffix = "" if (schedule == "none" or abs(decoy_rho - 0.01) < 1e-12) else f"_rho{f'{decoy_rho:g}'.replace('.', 'p')}"
         decoy_count = len(rec.get("decoy_epochs") or [])
         win_len = len(rec.get("window_epochs") or []) or 10
         undef_asr = float(rec["stage1_undefended"]["undefended_asr_non_target"])
@@ -83,6 +85,7 @@ def summarize(results_root: Path, out_dir: Path) -> dict[str, Any]:
                 "parties": parties,
                 "seed": seed,
                 "schedule": schedule,
+                "decoy_rho": decoy_rho,
                 "row": row_name,
                 "eval_name": eval_name,
                 "recorded_epoch": ev.get("recorded_epoch"),
@@ -120,10 +123,11 @@ def summarize(results_root: Path, out_dir: Path) -> dict[str, Any]:
                     "cleaning_acted": _cleaning_acted(ev.get("branch")),
                 })
         elif schedule in {"all", "window"}:
-            row_name = "decoys_all" if schedule == "all" else "decoys_window"
+            row_name = ("decoys_all" if schedule == "all" else "decoys_window") + rho_suffix
             ev = evals["random_epoch"]
             add_per_run(row_name, "random_epoch", ev)
             grouped[(dataset, attack, parties, row_name)].append({
+                "decoy_rho": decoy_rho,
                 "undefended_asr": undef_asr,
                 "residual_asr": float(ev["residual_asr"]),
                 "clean_acc": float(ev["clean_accuracy"]),
@@ -131,15 +135,17 @@ def summarize(results_root: Path, out_dir: Path) -> dict[str, Any]:
                 "cleaning_acted": _cleaning_acted(ev.get("branch")),
             })
         elif schedule == "two":
+            row_name = "decoys_two" + rho_suffix
             ev_hit = evals["hit"]
             ev_miss = evals["miss"]
-            add_per_run("decoys_two", "hit", ev_hit)
-            add_per_run("decoys_two", "miss", ev_miss)
+            add_per_run(row_name, "hit", ev_hit)
+            add_per_run(row_name, "miss", ev_miss)
             p_hit = decoy_count / float(win_len)
             exp_asr = p_hit * float(ev_hit["residual_asr"]) + (1.0 - p_hit) * float(ev_miss["residual_asr"])
             exp_acc = p_hit * float(ev_hit["clean_accuracy"]) + (1.0 - p_hit) * float(ev_miss["clean_accuracy"])
             exp_fpr = p_hit * float(ev_hit["clean_fpr"]) + (1.0 - p_hit) * float(ev_miss["clean_fpr"])
-            grouped[(dataset, attack, parties, "decoys_two")].append({
+            grouped[(dataset, attack, parties, row_name)].append({
+                "decoy_rho": decoy_rho,
                 "undefended_asr": undef_asr,
                 "residual_asr": exp_asr,
                 "clean_acc": exp_acc,
@@ -156,7 +162,7 @@ def summarize(results_root: Path, out_dir: Path) -> dict[str, Any]:
     table9_rows: list[dict[str, Any]] = []
     sorted_keys = sorted(
         grouped.keys(),
-        key=lambda item: (item[0], item[1], item[2], ROW_ORDER.get(item[3], 99)),
+        key=lambda item: (item[0], item[1], item[2], ROW_ORDER.get(item[3], 50), item[3]),
     )
     for dataset, attack, parties, row_name in sorted_keys:
         items = grouped[(dataset, attack, parties, row_name)]
@@ -166,6 +172,7 @@ def summarize(results_root: Path, out_dir: Path) -> dict[str, Any]:
             "attack": attack,
             "parties": parties,
             "row": row_name,
+            "decoy_rho": items[0].get("decoy_rho", 0.0),
             "n_runs": len(items),
             "mean_undefended_asr": _mean([x["undefended_asr"] for x in items]),
             "mean_residual_asr": _mean([x["residual_asr"] for x in items]),

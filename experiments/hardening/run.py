@@ -263,7 +263,13 @@ def run_hardening(args: argparse.Namespace) -> dict[str, Any]:
 
     schedule = str(args.schedule)
     decoy_rho = 0.0 if schedule == "none" else float(args.decoy_rho)
-    decoy_variant = f"retrain_{attack.lower()}_a3_decoy0p01_resample"
+    if args.decoy_variant:
+        decoy_variant = str(args.decoy_variant)
+    elif schedule == "none" or abs(decoy_rho - 0.01) < 1e-12:
+        decoy_variant = f"retrain_{attack.lower()}_a3_decoy0p01_resample"
+    else:
+        rho_tag = f"{decoy_rho:g}".replace(".", "p")
+        decoy_variant = f"a3_decoy{rho_tag}_resample"
     hit_epoch: int | None = None
     miss_epoch: int | None = None
 
@@ -550,7 +556,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--device", default="cuda", help="PyTorch device (e.g., cuda or cpu)")
     parser.add_argument("--epochs", type=int, default=None, help="Training epochs (defaults to manifest)")
     parser.add_argument("--window", type=int, default=10, help="Late recording window length (default: 10)")
-    parser.add_argument("--decoy-rho", type=float, default=0.01, help="Per-epoch decoy fraction (default: 0.01)")
+    parser.add_argument("--decoy-rho", type=float, default=0.01, help="Per-epoch decoy fraction (default: 0.01; sparse runs use 0.0005 or 0.001)")
+    parser.add_argument("--decoy-variant", type=str, default=None, help="Optional RNG variant tag override for decoy resampling")
     parser.add_argument("--seed", type=int, default=None, help="Optional seed override (defaults to manifest)")
     parser.add_argument("--data-loader-workers", type=int, default=0, help="DataLoader worker count")
     parser.add_argument("--badvfl-eval-cache-root", type=Path, default=None, help="Optional cache directory")
