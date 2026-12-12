@@ -1,4 +1,4 @@
-"""Inference-time trigger scaling evaluation for fitted XDM-DU models (Table 11).
+"""Inference-time trigger scaling evaluation for fitted XDM-DU models (Table 9).
 
 The tensor helpers are independent of the training code so their invariants can
 be tested on CPU. Runtime evaluation loads a fitted XDM-DU checkpoint and sweeps

@@ -1,4 +1,4 @@
-"""Run one Table 5 adaptive reference-cleaning arm (Layer 1 or Layer 2)."""
+"""Run one Table 7 adaptive reference-cleaning arm (Layer 1 or Layer 2)."""
 from __future__ import annotations
 
 import argparse
@@ -72,19 +72,10 @@ NAMED_LAYER1_VARIANTS: dict[str, tuple[str, str, dict[str, Any]]] = {
     "a2_lambda0p5": ("a2_lambda0p5", "A2", BASE_V2 | {"lambda": 0.50}),
     "a2_lambda0p75": ("a2_lambda0p75", "A2", BASE_V2 | {"lambda": 0.75}),
     "a2_lambdauniform_0_1": ("a2_lambdauniform_0_1", "A2", BASE_V2 | {"lambda": "uniform_0_1"}),
-    "a3_rho0p0005": ("a3_rho0p0005", "A3", BASE_V2 | {"rho": 0.0005}),
-    "a3_rho0p001": ("a3_rho0p001", "A3", BASE_V2 | {"rho": 0.001}),
-    "a3_rho0p002": ("a3_rho0p002", "A3", BASE_V2 | {"rho": 0.002}),
-    "a3_rho0p005": ("a3_rho0p005", "A3", BASE_V2 | {"rho": 0.005}),
-    "a3_rho0p01": ("a3_rho0p01", "A3", BASE_V2 | {"rho": 0.01}),
-    "a3_rho0p02": ("a3_rho0p02", "A3", BASE_V2 | {"rho": 0.02}),
-    "a3_rho0p05": ("a3_rho0p05", "A3", BASE_V2 | {"rho": 0.05}),
 }
 
 NAMED_LAYER2_VARIANTS: dict[str, tuple[str, str, dict[str, Any]]] = {
     "retrain_tifs_a1_sigma0p05": ("TIFS", "A1", {"sigma": 0.05, "test_noise": [False, True]}),
-    "retrain_villian_a3_decoy0p01_resample": ("VILLIAN", "A3", {"rho": 0.01, "resample_each_epoch": True}),
-    "retrain_tifs_a3_decoy0p01_resample": ("TIFS", "A3", {"rho": 0.01, "resample_each_epoch": True}),
 }
 
 
@@ -101,9 +92,6 @@ def resolve_variant_spec(
     *,
     sigma: float | None = None,
     lambda_val: str | None = None,
-    rho: float | None = None,
-    decoy_class: int | None = None,
-    mass: str | None = None,
 ) -> dict[str, Any]:
     """Resolve CLI variant name and parameters to canonical layer, family, RNG tag, and params."""
     attack_u = str(attack).upper()
@@ -129,22 +117,6 @@ def resolve_variant_spec(
             "params": dict(params),
             "baseline": family == "baseline",
         }
-    if variant == "a4_decoy1" or variant.lower() == "a4":
-        dc = 1 if decoy_class is None else int(decoy_class)
-        if mass is None:
-            resolved_mass: str | float = "auto" if attack_u == "TIFS" else 0.05
-        elif str(mass).lower() == "auto":
-            resolved_mass = "auto"
-        else:
-            resolved_mass = float(mass)
-        canonical = "a4_decoy1" if dc == 1 else f"a4_decoy{dc}"
-        return {
-            "layer": 1,
-            "variant": canonical,
-            "family": "A4",
-            "params": BASE_V2 | {"decoy_class": dc, "mass": resolved_mass},
-            "baseline": False,
-        }
     if variant.lower() == "a1":
         if sigma is None:
             raise ValueError("--variant a1 requires --sigma")
@@ -169,18 +141,6 @@ def resolve_variant_spec(
             "variant": canonical,
             "family": "A2",
             "params": BASE_V2 | {"lambda": val},
-            "baseline": False,
-        }
-    if variant.lower() == "a3":
-        if rho is None:
-            raise ValueError("--variant a3 requires --rho")
-        r = float(rho)
-        canonical = f"a3_rho{str(r).replace('.', 'p')}"
-        return {
-            "layer": 1,
-            "variant": canonical,
-            "family": "A3",
-            "params": BASE_V2 | {"rho": r},
             "baseline": False,
         }
     raise ValueError(f"unsupported adaptive variant: {variant!r}")
@@ -259,7 +219,7 @@ def _fit_options(
     device: str,
     data_loader_workers: int,
 ) -> SimpleNamespace:
-    is_adaptive = spec["family"] in {"A1", "A2", "A3", "A4"}
+    is_adaptive = spec["family"] in {"A1", "A2"}
     default_cleaning = "purity_gated_top_d" if is_adaptive else "none"
     default_calibration = "purity_excluded" if is_adaptive else "kept"
     return SimpleNamespace(
@@ -433,7 +393,6 @@ def _run_layer2(args: argparse.Namespace, spec: dict[str, Any], source_manifest:
         seed=seed,
         scale_override=interception._fixed_scale if family == "A1" else None,
         noise_variant_override=f"{spec['variant']}:e{last_epoch}" if family == "A1" else None,
-        decoy_ids_override=interception._resampled.copy() if family == "A3" and interception._resampled.size else None,
     )
     options = _fit_options(
         spec, base_manifest_path, base_checkpoint_path, out_dir,
@@ -536,21 +495,16 @@ def _build_parser() -> argparse.ArgumentParser:
         "--variant",
         required=True,
         help=(
-            "Table 5 variant name: B0_uncleaned, B1_standard (or B1_standard_v2), B2_oracle_clean, "
+            "Table 7 variant name: B0_uncleaned, B1_standard (or B1_standard_v2), B2_oracle_clean, "
             "a1_sigma0p0001, a1_sigma0p01, a1_sigma0p05, a1_sigma0p1, "
             "a2_lambda0p0, a2_lambda0p25, a2_lambda0p5, a2_lambda0p75, a2_lambdauniform_0_1, "
-            "a3_rho0p0005, a3_rho0p001, a3_rho0p002, a3_rho0p005, a3_rho0p01, a3_rho0p02, a3_rho0p05, a4_decoy1, "
-            "retrain_tifs_a1_sigma0p05, retrain_tifs_a3_decoy0p01_resample, "
-            "retrain_villian_a3_decoy0p01_resample, or generic a1/a2/a3/a4 with parameter flags"
+            "or retrain_tifs_a1_sigma0p05; generic a1/a2 variants accept parameter flags"
         ),
     )
     parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     parser.add_argument("--badvfl-eval-cache-root", type=Path, default=None)
     parser.add_argument("--sigma", type=float, default=None, help="Noise scale for generic --variant a1")
     parser.add_argument("--lambda-val", default=None, help="Interpolation weight or 'uniform_0_1' for generic --variant a2")
-    parser.add_argument("--rho", type=float, default=None, help="Decoy fraction for generic --variant a3")
-    parser.add_argument("--decoy-class", type=int, default=None, help="Target decoy class for A4 (default: 1)")
-    parser.add_argument("--mass", default=None, help="Decoy mass fraction or 'auto' for A4")
     parser.add_argument("--seed", type=int, default=None, help="Override seed (defaults to manifest seed)")
     parser.add_argument("--epochs", type=int, default=50, help="Training epochs for Layer 2 retraining")
     parser.add_argument("--data-loader-workers", type=int, default=0)
@@ -570,9 +524,6 @@ def run_adaptive(args: argparse.Namespace) -> dict[str, Any]:
         attack,
         sigma=args.sigma,
         lambda_val=args.lambda_val,
-        rho=args.rho,
-        decoy_class=args.decoy_class,
-        mass=args.mass,
     )
     if spec["layer"] == 2:
         return _run_layer2(args, spec, source_manifest)

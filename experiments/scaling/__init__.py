@@ -1,1 +1,1 @@
-"""Inference-time trigger scaling evaluation (Table 11)."""
+"""Inference-time trigger scaling evaluation (Table 9)."""

@@ -1,4 +1,4 @@
-"""Aggregate Table 5 adaptive reference-cleaning results into CSV tables."""
+"""Aggregate Table 7 adaptive reference-cleaning results into CSV tables."""
 from __future__ import annotations
 
 import argparse

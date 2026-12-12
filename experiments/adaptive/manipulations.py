@@ -143,128 +143,6 @@ def a2_lambda_mixture(
     return _restore(result, token)
 
 
-def resample_epoch_indices(
-    row_ids: Any,
-    steal_ids: Any,
-    rho: float,
-    seed: int,
-    variant: str,
-    epoch: int,
-) -> np.ndarray:
-    """Select rho of non-steal IDs without replacement for one training epoch."""
-    ids = np.unique(np.asarray(row_ids, dtype=np.int64).reshape(-1))
-    stolen = np.asarray(steal_ids, dtype=np.int64).reshape(-1)
-    if not 0.0 <= float(rho) <= 1.0:
-        raise ValueError("rho must be in [0, 1]")
-    eligible = ids[~np.isin(ids, stolen)]
-    count = int(math.ceil(float(rho) * len(eligible))) if rho > 0 and len(eligible) else 0
-    if count == 0:
-        return np.empty(0, dtype=np.int64)
-    rng = np.random.default_rng(_seed(seed, variant, int(epoch)))
-    return np.sort(rng.choice(eligible, size=count, replace=False).astype(np.int64))
-
-
-def a3_cross_class_decoys(
-    clean_embeddings: Any,
-    row_ids: Any,
-    steal_ids: Any,
-    trigger: Any,
-    attack: str,
-    rho: float,
-    seed: int,
-    *,
-    variant: str = "A3",
-) -> tuple[Any, np.ndarray]:
-    """Keep standard poisoned rows and contaminate a label-free decoy sample."""
-    clean, token = _matrix(clean_embeddings, "clean_embeddings")
-    ids = _ids(row_ids, len(clean))
-    stolen = np.asarray(steal_ids, dtype=np.int64).reshape(-1)
-    selected_ids = resample_epoch_indices(ids, stolen, rho, seed, variant, 0)
-    vector = _trigger(trigger, clean.shape[1])
-    result = clean.copy()
-    steal_mask = np.isin(ids, stolen)
-    if attack.upper() == "TIFS":
-        result[steal_mask] = vector
-    elif attack.upper() == "VILLIAN":
-        result[steal_mask] = clean[steal_mask] + vector
-    else:
-        raise ValueError("attack must be TIFS or VILLIAN")
-    decoy_mask = np.isin(ids, selected_ids)
-    if attack.upper() == "TIFS":
-        result[decoy_mask] = vector
-    else:
-        result[decoy_mask] = clean[decoy_mask] + vector
-    return _restore(result, token), selected_ids
-
-
-def a4_decoy_vector(observed_embeddings: Any, width: int | None = None) -> np.ndarray:
-    """Construct a high-norm constant vector that cannot collide with observed rows."""
-    values, _ = _numpy(observed_embeddings)
-    values = np.asarray(values, dtype=np.float64)
-    if values.ndim != 2 and width is None:
-        raise ValueError("observed_embeddings must be a matrix")
-    d = int(width if width is not None else values.shape[1])
-    if d < 1:
-        raise ValueError("embedding width must be positive")
-    finite = values[np.isfinite(values)] if values.ndim else np.empty(0)
-    scale = max(1.0, float(np.max(np.abs(finite), initial=0.0)))
-    for multiplier in (100.0, 1000.0, 10000.0, 100000.0):
-        vector = np.full(d, scale * multiplier + 1.0, dtype=np.float64)
-        if values.ndim != 2 or not np.any(np.all(values == vector[None, :], axis=1)):
-            return vector
-    raise RuntimeError("failed to construct a non-colliding decoy vector")
-
-
-def a4_class_hijack(
-    clean_embeddings: Any,
-    row_ids: Any,
-    labels: Any,
-    steal_ids: Any,
-    trigger: Any,
-    attack: str,
-    *,
-    decoy_class: int = 1,
-    mass: float | str = 0.05,
-    seed: int = 0,
-) -> tuple[Any, np.ndarray, float, np.ndarray]:
-    """Insert a repeated class-1 vector, explicitly using labels for this upper bound."""
-    clean, token = _matrix(clean_embeddings, "clean_embeddings")
-    ids = _ids(row_ids, len(clean))
-    y = np.asarray(labels, dtype=np.int64).reshape(-1)
-    if y.size != len(clean):
-        raise ValueError("labels must align with embeddings")
-    stolen = np.asarray(steal_ids, dtype=np.int64).reshape(-1)
-    vector = _trigger(trigger, clean.shape[1])
-    result = clean.copy()
-    steal_mask = np.isin(ids, stolen)
-    if attack.upper() == "TIFS":
-        result[steal_mask] = vector
-    elif attack.upper() == "VILLIAN":
-        result[steal_mask] = clean[steal_mask] + vector
-    else:
-        raise ValueError("attack must be TIFS or VILLIAN")
-    target_rows = np.flatnonzero(y == 0)
-    target_mass = len(stolen) / len(target_rows) if len(target_rows) else 0.0
-    if isinstance(mass, str):
-        if mass != "auto":
-            raise ValueError("mass string must be 'auto'")
-        decoy_mass = min(0.49, max(0.05, target_mass + 0.05))
-    else:
-        decoy_mass = float(mass)
-        if not 0.0 < decoy_mass < 0.5:
-            raise ValueError("decoy mass must lie in (0, 0.5)")
-    eligible = np.flatnonzero((y == int(decoy_class)) & ~steal_mask)
-    n_decoys = min(len(eligible), int(math.ceil(decoy_mass * np.count_nonzero(y == int(decoy_class)))))
-    if n_decoys:
-        rng = np.random.default_rng(_seed(seed, "A4", int(decoy_class)))
-        selected = np.sort(rng.choice(eligible, size=n_decoys, replace=False))
-    else:
-        selected = np.empty(0, dtype=np.int64)
-    decoy = a4_decoy_vector(np.concatenate((clean, result[steal_mask]), axis=0))
-    result[selected] = decoy
-    return _restore(result, token), ids[selected].copy(), decoy_mass, decoy
-
-
 def _detach_dual_shapley(dual_shapley: Mapping[str, Any]) -> dict[str, Any]:
     """Detach nested Shapley maps and top-level tensors (including predicted_class)."""
     import torch
@@ -286,25 +164,21 @@ class ReferenceInterception:
 
     def __init__(self, variant: Mapping[str, Any], *, seed: int, scale_cache: str | Path | None = None,
                  scale_override: float | None = None,
-                 noise_variant_override: str | None = None,
-                 decoy_ids_override: np.ndarray | None = None):
+                 noise_variant_override: str | None = None):
         self.variant = dict(variant)
         self.seed = int(seed)
         self.scale_cache = Path(scale_cache) if scale_cache else None
         self.scale_override = None if scale_override is None else float(scale_override)
         self.noise_variant_override = noise_variant_override
-        self.decoy_ids_override = (
-            None if decoy_ids_override is None else np.asarray(decoy_ids_override, dtype=np.int64).copy()
-        )
         self._restore: list[tuple[Any, str, Any]] = []
-        self._current: tuple[np.ndarray, np.ndarray] | None = None
+        self._current: np.ndarray | None = None
 
     def _patch(self, owner: Any, name: str, replacement: Any) -> None:
         self._restore.append((owner, name, getattr(owner, name)))
         setattr(owner, name, replacement)
 
     def install(self, train_module: Any) -> None:
-        if self.variant.get("family") not in {"A1", "A2", "A3", "A4"}:
+        if self.variant.get("family") not in {"A1", "A2"}:
             return
         original_select = train_module._select_shapley_reference_embedding
         original_collect = train_module._collect_shared_base_posthoc_artifacts
@@ -326,10 +200,7 @@ class ReferenceInterception:
                         if not isinstance(batch, (tuple, list)) or len(batch) < 3:
                             raise ValueError("reference replay expects (input, label, row_id) batches")
                         ids = np.asarray(batch[2].detach().cpu() if hasattr(batch[2], "detach") else batch[2], dtype=np.int64).reshape(-1)
-                        labels = None
-                        if owner.variant.get("family") == "A4":
-                            labels = np.asarray(batch[1].detach().cpu() if hasattr(batch[1], "detach") else batch[1], dtype=np.int64).reshape(-1)
-                        owner._current = (ids, labels)
+                        owner._current = ids
                         yield batch
                     owner._current = None
 
@@ -341,10 +212,9 @@ class ReferenceInterception:
 
         def select_wrapper(clean_snapshot, received_embedding, args, clean_input_embedding=None):
             reference = original_select(clean_snapshot, received_embedding, args, clean_input_embedding)
-            if owner._current is None or owner.variant.get("family") not in {"A1", "A2", "A3", "A4"}:
+            if owner._current is None or owner.variant.get("family") not in {"A1", "A2"}:
                 return reference
-            ids, labels = owner._current
-            return owner._apply_batch(reference, clean_snapshot, ids, labels, args)
+            return owner._apply_batch(reference, clean_snapshot, owner._current, args)
 
         self._patch(train_module, "_collect_shared_base_posthoc_artifacts", collect_wrapper)
         self._patch(train_module, "_select_shapley_reference_embedding", select_wrapper)
@@ -397,41 +267,7 @@ class ReferenceInterception:
                         self.scale_cache.parent.mkdir(parents=True, exist_ok=True)
                         self.scale_cache.write_text(json.dumps(cache, sort_keys=True) + "\n", encoding="utf-8")
 
-        self._decoy_ids = np.empty(0, dtype=np.int64)
-        self._decoy_vector = None
-        if family == "A3" and self.decoy_ids_override is not None:
-            self._decoy_ids = self.decoy_ids_override.copy()
-        elif family in {"A3", "A4"}:
-            all_ids, all_labels, all_clean = [], [], []
-            model.eval()
-            with torch.no_grad():
-                for batch in loader:
-                    x = batch[0].to(args.device)
-                    split = train_module.Attack._split_for_parties(x, args.P, args.D)
-                    clean = model.bottommodels[self._party](split[self._party]).detach().cpu()
-                    all_clean.append(clean)
-                    raw_ids = batch[2].detach().cpu() if torch.is_tensor(batch[2]) else batch[2]
-                    all_ids.extend(np.asarray(raw_ids, dtype=np.int64).reshape(-1).tolist())
-                    if family == "A4":
-                        raw_labels = batch[1].detach().cpu() if torch.is_tensor(batch[1]) else batch[1]
-                        all_labels.extend(np.asarray(raw_labels, dtype=np.int64).reshape(-1).tolist())
-            ids = np.asarray(all_ids, dtype=np.int64)
-            if family == "A3":
-                self._decoy_ids = resample_epoch_indices(
-                    ids, self._steal, float(self.variant["params"]["rho"]), self.seed,
-                    str(self.variant.get("variant", "A3")), 0,
-                )
-            else:
-                clean = torch.cat(all_clean, dim=0).numpy()
-                labels = np.asarray(all_labels, dtype=np.int64)
-                self._decoy_ids, self._decoy_mass, self._decoy_vector = a4_class_hijack(
-                    clean, ids, labels, self._steal, self._trigger, self._attack,
-                    decoy_class=int(self.variant["params"].get("decoy_class", 1)),
-                    mass=self.variant["params"].get("mass", 0.05), seed=self.seed,
-                )[1:]
-
-    def _apply_batch(self, reference: Any, clean_snapshot: Any, ids: np.ndarray,
-                     labels: np.ndarray, args: Any) -> Any:
+    def _apply_batch(self, reference: Any, clean_snapshot: Any, ids: np.ndarray, args: Any) -> Any:
         import torch
 
         ref = reference.detach().clone()
@@ -460,24 +296,6 @@ class ReferenceInterception:
             replacement = torch.as_tensor(replacement, device=ref.device, dtype=ref.dtype)
             row_mask = torch.as_tensor(steal_mask, device=ref.device)
             ref_block[row_mask] = replacement[row_mask]
-        elif family == "A3":
-            decoy_mask = np.isin(ids, self._decoy_ids)
-            n_sel = int(decoy_mask.sum())
-            if n_sel > 0:
-                row_mask = torch.as_tensor(decoy_mask, device=ref.device, dtype=torch.bool)
-                clean_block = clean_block.to(device=ref.device, dtype=ref.dtype)
-                trigger = torch.as_tensor(self._trigger, device=ref.device, dtype=ref.dtype).reshape(1, -1)
-                if self._attack == "TIFS":
-                    ref_block[row_mask] = trigger.expand(n_sel, -1).clone()
-                else:
-                    ref_block[row_mask] = clean_block[row_mask] + trigger
-        elif family == "A4":
-            decoy_mask = np.isin(ids, self._decoy_ids)
-            n_sel = int(decoy_mask.sum())
-            if n_sel > 0:
-                row_mask = torch.as_tensor(decoy_mask, device=ref.device, dtype=torch.bool)
-                decoy = torch.as_tensor(self._decoy_vector, device=ref.device, dtype=ref.dtype).reshape(1, -1)
-                ref_block[row_mask] = decoy.expand(n_sel, -1).clone()
         return ref
 
     def restore(self) -> None:
@@ -495,7 +313,7 @@ class ReferenceInterception:
 
 
 class TrainingInterception:
-    """Inject A1/A3 during a fresh training run using reversible runtime hooks."""
+    """Inject A1 during a fresh training run using reversible runtime hooks."""
 
     def __init__(self, variant: Mapping[str, Any], *, seed: int):
         self.variant = dict(variant)
@@ -504,11 +322,7 @@ class TrainingInterception:
         self._epoch = -1
         self._last_training_epoch = -1
         self._ids: np.ndarray | None = None
-        self._labels: np.ndarray | None = None
-        self._all_ids = np.empty(0, dtype=np.int64)
         self._condition_positions = np.empty(0, dtype=np.int64)
-        self._resampled = np.empty(0, dtype=np.int64)
-        self._resampled_epoch = -1
         self._latest_embeddings: dict[int, Any] = {}
         self._stats: dict[int, list[float]] = {}
         self._fixed_scale: float | None = None
@@ -564,24 +378,7 @@ class TrainingInterception:
                 dtype=np.int64,
             ).reshape(-1)
             ids = owner._ids
-            selected = np.empty(0, dtype=np.int64)
-            if owner.variant.get("family") == "A3" and owner._epoch >= 0:
-                if owner._resampled_epoch != owner._epoch:
-                    owner._resampled = resample_epoch_indices(
-                        owner._all_ids, owner._steal_ids,
-                        float(owner.variant["params"]["rho"]), owner.seed,
-                        str(owner.variant.get("variant", "A3")), owner._epoch,
-                    )
-                    owner._resampled_epoch = owner._epoch
-                selected = owner._resampled
-            if selected.size:
-                extra = np.flatnonzero(np.isin(ids, selected))
-                base = condition_idx.detach().cpu().numpy().astype(np.int64, copy=False)
-                positions = np.unique(np.concatenate((base, extra))).astype(np.int64)
-                condition_idx = torch.as_tensor(positions, dtype=torch.long, device=condition_idx.device)
-                owner._condition_positions = positions
-            else:
-                owner._condition_positions = condition_idx.detach().cpu().numpy().astype(np.int64, copy=False)
+            owner._condition_positions = condition_idx.detach().cpu().numpy().astype(np.int64, copy=False)
             return condition_idx, label_idx, poison_mask
 
         def target_wrapper(target_tensor, num_indices):
@@ -619,7 +416,6 @@ class TrainingInterception:
             owner._party = int(train_module._attach_party_roles(args)[0][0])
             owner._clean_loader = poisoned_trainloader
             owner._args = args
-            owner._all_ids = np.arange(len(trn_y), dtype=np.int64)
             owner._epoch = -1
             owner._last_training_epoch = -1
             owner._batch_number = 0
@@ -639,7 +435,6 @@ class TrainingInterception:
                             and owner.variant.get("family") == "A1" and owner._attack == "TIFS"
                             and owner._model_ref is not None):
                         owner._prime_training_scale(owner._model_ref, torch)
-                    owner._resampled_epoch = -1
                     owner._latest_embeddings = {}
                     for batch in poisoned_trainloader:
                         owner._batch_number += 1
@@ -648,17 +443,14 @@ class TrainingInterception:
                             batch[2].detach().cpu() if torch.is_tensor(batch[2]) else batch[2],
                             dtype=np.int64,
                         ).reshape(-1)
-                        owner._labels = None
                         yield batch
                     owner._ids = None
-                    owner._labels = None
 
             try:
                 return original_train(dl_train_set, TrackedLoader(), trn_x, trn_y, aux_x, aux_y, args)
             finally:
                 owner._training_active = False
                 owner._ids = None
-                owner._labels = None
 
         self._patch(original_model_class, "__init__", model_init_wrapper)
         self._patch(train_module, "_compute_batch_condition_indices", condition_wrapper)
